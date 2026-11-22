@@ -1,26 +1,41 @@
-name: Lint
+name: CI
 
 on:
   push:
-    branches:
-      - main
-
   pull_request:
-    branches:
-      - main
 
 jobs:
-  lint:
+  test:
     runs-on: ubuntu-latest
+
+    env:
+      DB_HOST: 127.0.0.1
+      API_BASE_URL: http://127.0.0.1:8000
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: COP4331
+          MYSQL_USER: TheBeast
+          MYSQL_PASSWORD: WeLoveCOP4331
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Install PHP
+      - name: Install PHP and MySQL tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y php-cli
+          sudo apt-get install -y php-cli php-mysql mysql-client
 
       - name: Lint PHP
         run: |
@@ -30,7 +45,34 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
 
       - name: Check JavaScript syntax
         run: |
-          find . -name "*.js" -print0 | xargs -0 -n1 node --check
+          find . -name "*.js" -not -path "./node_modules/*" -print0 | xargs -0 -n1 node --check
+
+      - name: Install test dependencies
+        run: npm ci
+
+      - name: Load test database
+        run: |
+          mysql \
+            -h 127.0.0.1 \
+            -P 3306 \
+            -uTheBeast \
+            -pWeLoveCOP4331 \
+            COP4331 < tests/fixtures/test-db.sql
+
+      - name: Start PHP test server
+        run: |
+          php -S 127.0.0.1:8000 -t . > /tmp/php-server.log 2>&1 &
+          curl \
+            --fail \
+            --silent \
+            --retry 10 \
+            --retry-connrefused \
+            --retry-delay 1 \
+            http://127.0.0.1:8000/
+
+      - name: Run automated tests
+        run: npm test

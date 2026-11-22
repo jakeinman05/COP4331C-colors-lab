@@ -139,6 +139,11 @@ function addColor()
 	
 }
 
+function formatColorResults(colors)
+{
+	return colors.join("<br />\r\n");
+}
+
 function searchColor()
 {
 	let srch = document.getElementById("searchText").value;
@@ -162,15 +167,8 @@ function searchColor()
 			{
 				document.getElementById("colorSearchResult").innerHTML = "Color(s) has been retrieved";
 				let jsonObject = JSON.parse( xhr.responseText );
-				
-				for( let i=0; i<jsonObject.results.length; i++ )
-				{
-					colorList += jsonObject.results[i];
-					if( i < jsonObject.results.length - 1 )
-					{
-						colorList += "<br />\r\n";
-					}
-				}
+
+				colorList = formatColorResults(jsonObject.results);
 				
 				document.getElementsByTagName("p")[0].innerHTML = colorList;
 			}
@@ -182,4 +180,9 @@ function searchColor()
 		document.getElementById("colorSearchResult").innerHTML = err.message;
 	}
 	
+}
+
+if (typeof module !== "undefined")
+{
+	module.exports = { formatColorResults };
 }
